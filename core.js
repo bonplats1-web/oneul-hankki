@@ -10,10 +10,11 @@ export function distanceKm(a,b) {
   const v=Math.sin(dlat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dlng/2)**2;
   return 6371*2*Math.atan2(Math.sqrt(v),Math.sqrt(Math.max(0,1-v)));
 }
-export function filterRestaurants(data,{district='전체',category='전체',query='',radius=0,origin=null,excluded='',excludeIds=[],favorites=null,lunchOnly=false}={}) {
+export function filterRestaurants(data,{district='전체',category='전체',query='',radius=0,origin=null,excluded='',excludeIds=[],favorites=null,lunchOnly=false,frequentOnly=false,candidateIds=[]}={}) {
   const q=query.trim().toLocaleLowerCase('ko'), omit=excluded.split(/[,，]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
   return data.filter(r=> (district==='전체'||r.district===district) && (category==='전체'||r.category===category) &&
     (!lunchOnly||(['한식','중식','일식','양식','분식'].includes(r.category)&&!/치킨|통닭|호프|포차|주점|술집|맥주|펍/.test(r.name))) &&
+    (!frequentOnly||candidateIds.includes(r.id)) &&
     (!q||[r.name,r.address,r.category].join(' ').toLowerCase().includes(q)) && !excludeIds.includes(r.id) &&
     !omit.some(x=>[r.name,r.category,r.menu].join(' ').toLowerCase().includes(x)) && (!favorites||favorites.includes(r.id)) &&
     (!radius||!origin||(distanceKm(origin,r)!==null && distanceKm(origin,r)<=radius)));
