@@ -1,4 +1,4 @@
-import {distanceKm,filterRestaurants,targetRotation,TAU,validateCustom} from './core.js';
+import {distanceKm,filterRestaurants,targetRotation,TAU,validateCustom,LUNCH_MENUS} from './core.js';
 import {initGames} from './games.js';
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -7,7 +7,7 @@ const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 function icons(root=document){root.querySelectorAll('[data-icon]').forEach(el=>{el.outerHTML=icon(el.dataset.icon);});}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emojis={'전체':'🍽️','한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식':'🍙','카페':'☕','고기·구이':'🥩','치킨·주점':'🍗','회·해산물':'🦐','기타':'🍴'};
-const gameLabels={roulette:'식당 룰렛',random:'전체 랜덤',envelope:'봉투 뽑기'};
+const gameLabels={roulette:'식당 룰렛',menu:'점심 메뉴 룰렛',random:'전체 랜덤',envelope:'봉투 뽑기'};
 const colors=['#f9c4a7','#f7dfa0','#dce7c6','#d6e6e3','#e4dced','#f3c9b8','#f3e9bb','#e2e6b8','#f4d4d8','#cddfd0','#e8daca','#e6dff4','#fdd5b1','#cbe3db','#e2d5f8','#fce4d6'];
 
 const OLD_DEFAULT_CANDIDATE_IDS=['df6fdaeca6b2','90d009a324a4','6ce5f35cc6b7','8f438843b300','be8783bb56aa','34c72c2a85db','a880659e63c0','055c366b6129'];
@@ -29,8 +29,10 @@ const DEFAULT_CANDIDATE_IDS=[
   '068e7b2068b1'  // 백년손님서서갈비 성연점
 ];
 
-let all=[],base=[],candidates=[],rotation=0,busy=false,sound=false,audio=null,tab='roulette',toastTimer,shownMode='shared',finishSpin=null,locationRequest=0;
+let all=[],base=[],candidates=[],rotation=0,busy=false,sound=false,audio=null,tab='roulette',rouletteMode='restaurant',restaurantCount=16,toastTimer,shownMode='shared',finishSpin=null,locationRequest=0;
 const filters={district:'전체',category:'전체',query:'',radius:0,origin:null,excluded:'',excludeIds:[],lunchOnly:false,frequentOnly:false};
+
+// choiceById already declared below
 
 function readStore(){
   try{
@@ -64,6 +66,32 @@ function syncCandidates(){
   candidates=targetIds.map(id=>all.find(r=>r.id===id)).filter(Boolean).slice(0,16);
   if(!candidates.length&&all.length){
     candidates=DEFAULT_CANDIDATE_IDS.map(id=>all.find(r=>r.id===id)).filter(Boolean);
+  }
+}
+
+function setRouletteMode(mode){
+  if(busy||!['restaurant','menu'].includes(mode)||mode===rouletteMode)return;
+  if(rouletteMode==='restaurant')restaurantCount=candidates.length||16;
+  rouletteMode=mode;
+  const menu=mode==='menu';
+  $('#finder-panel').hidden=menu;
+  $('#main-view').classList.toggle('menu-mode',menu);
+  $$('[data-roulette-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rouletteMode===mode)));
+  $('#roulette-title').textContent=menu?'오늘 점심, 무슨 메뉴 먹을까요?':'자주 가는 식당 룰렛';
+  $('#candidate-heading').textContent=menu?'점심 메뉴 아이디어':'자주 가는 식당';
+  $('#wheel').setAttribute('aria-label',menu?'점심 메뉴 룰렛. 아래 뽑기 버튼으로 메뉴 하나를 선택합니다.':'자주 가는 식당 룰렛. 아래 돌리기 버튼으로 추첨합니다.');
+  $('#candidate-unit').textContent=menu?'가지':'곳';
+  $('#spin span').textContent=menu?'점심 메뉴 뽑기':'오늘의 한 끼 뽑기';
+  $('#roulette-mode-note').textContent=menu?'점심 메뉴 아이디어 13가지예요. 지역·거리·식당 필터는 적용하지 않으며, 실제 판매 메뉴는 식당에서 확인해 주세요.':'자주 가는 식당 룰렛에서 고르거나, 점심 메뉴부터 정한 뒤 식당을 골라보세요.';
+  if(menu){
+    candidates=[...LUNCH_MENUS];
+    rotation=0;
+    renderCandidates();
+  }else{
+    syncCandidates();
+    rotation=0;
+    renderCandidates();
+    renderList();
   }
 }
 
@@ -350,13 +378,14 @@ function spin(){
 }
 
 function completeChoice(winner,mode='roulette',record=true){
+  const actualMode=winner.source==='menu'?'menu':mode;
   if(record){
-    history.unshift({id:winner.id,time:Date.now(),game:mode});
+    history.unshift({id:winner.id,time:Date.now(),game:actualMode});
     history=history.slice(0,20);
     persist();
-    if($('#exclude-last').checked)filters.excludeIds=[winner.id];
+    if(actualMode!=='menu'&&$('#exclude-last').checked)filters.excludeIds=[winner.id];
   }
-  showResult(winner,true,mode);
+  showResult(winner,true,actualMode);
   if(record){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)confetti();
     [600,760,900].forEach((f,i)=>setTimeout(()=>beep(f,0.13),i*120));
@@ -364,6 +393,7 @@ function completeChoice(winner,mode='roulette',record=true){
 }
 
 function showResult(r,win=false,mode='shared'){
+  if(r.source==='menu'){showMenuResult(r);return;}
   shownMode=win?mode:'shared';
   const distance=prettyDistance(r),query=encodeURIComponent(r.name);
   const kakao=`https://map.kakao.com/link/search/${query}`;
@@ -433,6 +463,45 @@ function showResult(r,win=false,mode='shared'){
     };
   }
 
+  if(!$('#result-dialog').open)$('#result-dialog').showModal();
+}
+
+function showMenuResult(r){
+  shownMode='menu';
+  $('#result-body').innerHTML=`
+    <p class="winner-tag">점심 메뉴 룰렛 · TODAY’S PICK</p>
+    <div class="winner-emoji">${r.emoji}</div>
+    <p class="winner-subtitle">오늘 점심 아이디어는 이 메뉴예요.</p>
+    <h2 id="result-title" class="winner-title">${esc(r.name)}</h2>
+    <span class="winner-category">${esc(r.category)} · 메뉴 아이디어</span>
+    <p class="menu-result-note">특정 식당의 판매 메뉴나 점심 영업을 확인한 결과는 아니에요.<br>아래에서 같은 분류의 식당을 둘러보고 실제 메뉴를 확인해 주세요.</p>
+    <button id="menu-restaurants" class="primary menu-restaurants">${esc(r.category)} 식당 둘러보기</button>
+    <div class="share-buttons"><button id="share-result">${icon('share')}메뉴 공유</button><button id="copy-result">${icon('link')}링크 복사</button></div>
+    <button id="spin-again" class="again-button">${icon('reset')}점심 메뉴 한 번 더 뽑기</button>
+  `;
+  $('#copy-result').onclick=()=>copyResult(r);
+  $('#share-result').onclick=()=>shareResult(r);
+  $('#spin-again').onclick=()=>{
+    $('#result-dialog').close();
+    setTab('roulette');
+    setRouletteMode('menu');
+    spin();
+  };
+  $('#menu-restaurants').onclick=()=>{
+    $('#result-dialog').close();
+    filters.lunchOnly=true;
+    filters.category=r.category;
+    filters.query='';
+    $('#lunch-only').checked=true;
+    $('#search').value='';
+    setTab('roulette');
+    setRouletteMode('restaurant');
+    renderFilters();
+    syncCandidates();
+    renderList();
+    renderCandidates();
+    $('#finder-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+  };
   if(!$('#result-dialog').open)$('#result-dialog').showModal();
 }
 
@@ -743,6 +812,7 @@ document.addEventListener('click',e=>{
     return;
   }
   if(b.dataset.tab){setTab(b.dataset.tab);return;}
+  if(b.dataset.rouletteMode){if(tab!=='roulette')setTab('roulette');setRouletteMode(b.dataset.rouletteMode);return;}
   if(b.dataset.detail){
     const r=choiceById(b.dataset.detail);
     if(r&&!busy)showResult(r,false);

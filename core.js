@@ -2,7 +2,7 @@ export const TAU = Math.PI * 2;
 export const LUNCH_MENUS = [
   ['제육볶음','한식','🍚'],['김치찌개','한식','🍲'],['된장찌개','한식','🍲'],['비빔밥','한식','🥗'],
   ['국밥','한식','🍲'],['돈까스','양식','🍛'],['짜장면','중식','🥡'],['짬뽕','중식','🍜'],
-  ['칼국수','한식','🍜'],['우동','일식','🍜'],['김밥','분식','🍙'],['파스타','양식','🍝']
+  ['칼국수','한식','🍜'],['우동','일식','🍜'],['김밥','분식','🍙'],['파스타','양식','🍝'],['냉면','한식','🍜'],['부대찌개','한식','🍲']
 ].map(([name,category,emoji])=>({id:'menu-'+name,name,category,emoji,source:'menu'}));
 export function distanceKm(a,b) {
   if(!a || !b || !Number.isFinite(a.lat) || !Number.isFinite(b.lat) || !Number.isFinite(a.lng) || !Number.isFinite(b.lng)) return null;
