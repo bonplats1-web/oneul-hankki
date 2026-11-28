@@ -8,17 +8,25 @@ function icons(root=document){root.querySelectorAll('[data-icon]').forEach(el=>{
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const emojis={'전체':'🍽️','한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식':'🍙','카페':'☕','고기·구이':'🥩','치킨·주점':'🍗','회·해산물':'🦐','기타':'🍴'};
 const gameLabels={roulette:'식당 룰렛',random:'전체 랜덤',envelope:'봉투 뽑기'};
-const colors=['#f9c4a7','#f7dfa0','#dce7c6','#d6e6e3','#e4dced','#f3c9b8','#f3e9bb','#e2e6b8','#f4d4d8','#cddfd0','#e8daca','#e6dff4'];
+const colors=['#f9c4a7','#f7dfa0','#dce7c6','#d6e6e3','#e4dced','#f3c9b8','#f3e9bb','#e2e6b8','#f4d4d8','#cddfd0','#e8daca','#e6dff4','#fdd5b1','#cbe3db','#e2d5f8','#fce4d6'];
 
+const OLD_DEFAULT_CANDIDATE_IDS=['df6fdaeca6b2','90d009a324a4','6ce5f35cc6b7','8f438843b300','be8783bb56aa','34c72c2a85db','a880659e63c0','055c366b6129'];
 const DEFAULT_CANDIDATE_IDS=[
-  'df6fdaeca6b2', // 킹콩부대찌개 서산성연점
-  '90d009a324a4', // 하루엔소쿠 성연테크노밸리점
   '6ce5f35cc6b7', // 보배반점 성연점
+  'df6fdaeca6b2', // 킹콩부대찌개 서산성연점
   '8f438843b300', // 김밥천국 테크노밸리점
+  '90d009a324a4', // 하루엔소쿠 성연테크노밸리점
   'be8783bb56aa', // 전주현대옥 서산테크노밸리점
+  '9074fcf405ac', // 엄마손칼국수
+  'da2894beda48', // 시골밥상&구구돈
+  '80d48f359b54', // 바다양푼이동태탕 성연점
+  '8380eb38c9f8', // 화룡교동짬뽕
+  '13100d54e2f3', // 양평해장국(성연점)
+  'c0cc0c19163d', // 자연밥상
+  '4b6b39e90849', // 귀빈정
   '34c72c2a85db', // 본도시락 서산테크노밸리점
   'a880659e63c0', // 본죽&비빔밥 테크노밸리점
-  '055c366b6129'  // 국수나무 오스카빌점
+  '068e7b2068b1'  // 백년손님서서갈비 성연점
 ];
 
 let all=[],base=[],candidates=[],rotation=0,busy=false,sound=false,audio=null,tab='roulette',toastTimer,shownMode='shared',finishSpin=null,locationRequest=0;
@@ -49,8 +57,11 @@ function persist(){
 }
 
 function syncCandidates(){
-  const targetIds=savedCandidateIds??DEFAULT_CANDIDATE_IDS;
-  candidates=targetIds.map(id=>all.find(r=>r.id===id)).filter(Boolean).slice(0,12);
+  const isOldDefault=Array.isArray(savedCandidateIds)&&
+    savedCandidateIds.length===OLD_DEFAULT_CANDIDATE_IDS.length&&
+    savedCandidateIds.every((id,idx)=>id===OLD_DEFAULT_CANDIDATE_IDS[idx]);
+  const targetIds=(!savedCandidateIds||isOldDefault)?DEFAULT_CANDIDATE_IDS:savedCandidateIds;
+  candidates=targetIds.map(id=>all.find(r=>r.id===id)).filter(Boolean).slice(0,16);
   if(!candidates.length&&all.length){
     candidates=DEFAULT_CANDIDATE_IDS.map(id=>all.find(r=>r.id===id)).filter(Boolean);
   }
@@ -151,8 +162,8 @@ function toggleCandidate(id){
     candidates.splice(idx,1);
     toast(`"${removed.name}" 식당을 제외했어요.`);
   }else{
-    if(candidates.length>=12){
-      toast('최대 12곳까지 담을 수 있어요. 후보를 먼저 줄여주세요.');
+    if(candidates.length>=16){
+      toast('최대 16곳까지 담을 수 있어요. 후보를 먼저 줄여주세요.');
       return;
     }
     const r=all.find(x=>x.id===id);
@@ -182,13 +193,13 @@ function clearCandidates(){
 function fillDefaultCandidates(){
   if(busy)return;
   const defaults=DEFAULT_CANDIDATE_IDS.map(id=>all.find(r=>r.id===id)).filter(Boolean);
-  candidates=defaults.length?defaults:all.slice(0,8);
+  candidates=defaults.length?defaults:all.slice(0,15);
   savedCandidateIds=candidates.map(c=>c.id);
   rotation=0;
   persist();
   renderCandidates();
   renderList();
-  toast('추천 단골 식당으로 채웠어요.');
+  toast('성연면 추천 점심식당 15곳으로 채웠어요.');
 }
 
 function renderFilters(){
@@ -613,7 +624,7 @@ function addCustom(r){
   };
   custom.push(entry);
   all=[...base,...custom];
-  if(candidates.length<12)candidates.push(entry);
+  if(candidates.length<16)candidates.push(entry);
   savedCandidateIds=candidates.map(c=>c.id);
   persist();
   games.refresh();
